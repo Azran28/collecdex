@@ -451,10 +451,12 @@ App.views.scan = {
         if (modes.includes('continuous')) focusT = setTimeout(() => { if (stream) tune({ focusMode: 'continuous' }); }, 3000); // puis le suivi reprend, centré sur ce point
       } else if (modes.includes('continuous')) tune({ ...poi, focusMode: 'continuous' });
     };
+    let held = false; // (verrou « en hauteur » demandé pour cette caméra)
     const cam = {
       // light (v3.64, classeur feuilleté) : vidéo 1280 × 720 — lire une image 4K toutes les 90 ms ne laissait que ~4 images/s
       // sur le téléphone d'Arnaud ; cam.photo() garde la pleine résolution du capteur (ImageCapture)
       async start({ light = false } = {}) {
+        if (!held) { held = true; App.install.keepPortrait(true); } // (v4.18 : écran gardé en hauteur tant que la caméra est ouverte, sur l'appui)
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: light ? 1280 : 3840 }, height: { ideal: light ? 720 : 2160 } }, audio: false });
         base = {};
         view.innerHTML = `<video autoplay playsinline muted></video>${guide ? '<div class="scan-guide"></div>' : ''}`;
@@ -595,6 +597,7 @@ App.views.scan = {
         return this.capture();
       },
       stop() {
+        if (held) { held = false; App.install.keepPortrait(false); }
         clearTimeout(focusT); view.removeEventListener('click', onTap);
         if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
         view.classList.remove('live-cover', 'live-fit'); view.style.aspectRatio = ''; view.style.removeProperty('--vr');

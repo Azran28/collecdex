@@ -24,7 +24,40 @@ App.install = (() => {
   if (navigator.onLine === false) document.documentElement.classList.add('offline');
 
   // appli installée sur téléphone : toujours en hauteur (le manifeste le demande aussi ; dans le navigateur, écran « Tourne ton téléphone » en CSS)
-  if (standalone() && isMobile && screen.orientation && screen.orientation.lock) screen.orientation.lock('portrait').catch(() => {});
+  // v4.18 (Arnaud : « le téléphone met la prise de photo en horizontal, je dois quitter l'appli ») : téléphone tenu À PLAT
+  // au-dessus du classeur → Android bascule l'écran en largeur. Le verrou est redemandé à chaque retour dans l'appli et à
+  // chaque bascule ; pendant la caméra (keepPortrait), dans le navigateur, il passe par le plein écran (sans lui, Chrome refuse).
+  const canLock = () => isMobile && screen.orientation && screen.orientation.lock;
+  let camHold = 0, ownFull = false, exitT = null;
+  const lock = () => (canLock() ? screen.orientation.lock('portrait') : Promise.reject(new Error('pas de verrou')));
+  const installed = () => standalone() || !!App.play; // (appli du Play Store comprise)
+  const relock = () => { if (canLock() && (installed() || camHold)) lock().catch(() => {}); };
+  if (canLock()) {
+    if (installed()) lock().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) relock(); });
+    try { screen.orientation.addEventListener('change', relock); } catch (e) { /* */ }
+  }
+  /** Caméra ouverte (on) / fermée : écran gardé en hauteur, au besoin en plein écran (à appeler sur un appui) */
+  async function keepPortrait(on) {
+    if (!isMobile) return;
+    if (on) {
+      camHold++; clearTimeout(exitT);
+      try { await lock(); return; } catch (e) { /* navigateur : plein écran d'abord */ }
+      if (installed() || document.fullscreenElement || !document.documentElement.requestFullscreen) return;
+      try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); ownFull = true; await lock(); } catch (e) { /* */ }
+    } else {
+      camHold = Math.max(0, camHold - 1);
+      if (camHold || !ownFull) return;
+      // (sortie du plein écran un peu plus tard : la caméra est souvent rallumée juste après une photo, sans clignotement)
+      clearTimeout(exitT);
+      exitT = setTimeout(() => {
+        if (camHold || !ownFull) return;
+        ownFull = false;
+        try { if (screen.orientation.unlock) screen.orientation.unlock(); } catch (e) { /* */ }
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      }, 4000);
+    }
+  }
 
   /** 'installed' | 'prompt' (bouton direct) | 'ios' (instructions Safari) | 'manual' (menu du navigateur) */
   function state() {
@@ -103,5 +136,5 @@ App.install = (() => {
     return () => listeners.delete(draw);
   }
 
-  return { state, prompt, help, banner, panel, isIOS, isMobile, standalone };
+  return { state, prompt, help, banner, panel, isIOS, isMobile, standalone, keepPortrait };
 })();
