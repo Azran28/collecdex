@@ -27,8 +27,8 @@ App.scanBatchParts.flip = (X, { alive, burst, cam, dims, el, setStatus, startGri
   const showButtons = (flipping) => {
     const c = certMode();
     const set = (s, hide) => { const b = el.querySelector(s); if (b) b.classList.toggle('hidden', hide); };
-    set('#b-native', flipping || c); set('#b-flip', flipping || !c);
-    const f2 = el.querySelector('#b-file2'); if (f2) f2.closest('label').classList.toggle('hidden', flipping || c);
+    set('#b-native', flipping || c || S.pgOn); set('#b-pages', flipping || c || S.pgOn); set('#b-flip', flipping || !c || S.pgOn);
+    const f2 = el.querySelector('#b-file2'); if (f2) f2.closest('label').classList.toggle('hidden', flipping || c || S.pgOn);
     set('#b-flip-stop', !flipping);
   };
   if (!burst) {
@@ -91,11 +91,11 @@ App.scanBatchParts.flip = (X, { alive, burst, cam, dims, el, setStatus, startGri
    */
   function flipNext() {
     const p = S.flipQueue.shift();
-    if (!p) { if (S.flipCur) App.util.toast(`Certification terminée : ${S.flipCur.of} page${S.flipCur.of > 1 ? 's lues' : ' lue'}`); S.flipCur = null; return false; }
-    S.flipCur = { i: p.i, of: p.of };
+    if (!p) { if (S.flipCur) App.util.toast(`${S.flipCur.plain ? 'Pages terminées' : 'Certification terminée'} : ${S.flipCur.of} page${S.flipCur.of > 1 ? 's lues' : ' lue'}`); S.flipCur = null; return false; }
+    S.flipCur = { i: p.i, of: p.of, plain: !!p.plain }; // (plain : pages en rafale sans certification, v4.17)
     startGrid(p.blob, p.cert || null); // (page tournée reconnue et vérifiée → les cartes bien reconnues seront certifiées, v4.00)
     const box = el.querySelector('#b-certline');
-    if (box) box.insertAdjacentHTML('afterbegin', `<div class="panel flip-page" style="margin-bottom:8px"><b>Certification : page ${p.i} sur ${p.of}</b> <span class="small muted">— ${p.cert && p.cert.passed ? 'vérifiée en direct' : p.cert ? `pas de badge : ${App.util.esc(p.cert.reasons[0] || '')}` : !App.certify.available() ? 'connecte-toi pour le badge' : 'aucun geste reconnu autour de cette page : pas de badge'}${S.flipQueue.length ? ` · ensuite ${S.flipQueue.length} page${S.flipQueue.length > 1 ? 's' : ''}` : ''}</span></div>`);
+    if (box) box.insertAdjacentHTML('afterbegin', p.plain ? `<div class="panel flip-page" style="margin-bottom:8px"><b>Page ${p.i} sur ${p.of}</b>${S.flipQueue.length ? ` <span class="small muted">· ensuite ${S.flipQueue.length} page${S.flipQueue.length > 1 ? 's' : ''}</span>` : ''}</div>` : `<div class="panel flip-page" style="margin-bottom:8px"><b>Certification : page ${p.i} sur ${p.of}</b> <span class="small muted">— ${p.cert && p.cert.passed ? 'vérifiée en direct' : p.cert ? `pas de badge : ${App.util.esc(p.cert.reasons[0] || '')}` : !App.certify.available() ? 'connecte-toi pour le badge' : 'aucun geste reconnu autour de cette page : pas de badge'}${S.flipQueue.length ? ` · ensuite ${S.flipQueue.length} page${S.flipQueue.length > 1 ? 's' : ''}` : ''}</span></div>`);
     return true;
   }
   function flipStop() {

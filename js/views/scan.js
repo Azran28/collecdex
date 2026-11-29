@@ -18,7 +18,7 @@ App.views.scan = {
       <div class="se-frame ${mode === 'classeur' ? 'grid' : ''}" ${grid}>${mode === 'classeur' ? `${'<i></i>'.repeat(c * r)}` : App.icons.icon(mode === 'rafale' ? 'rafale' : 'capture', 40)}</div>
       <b>${mode === 'classeur' ? `Photo d’une page de classeur <span class="muted">(${c * r} cartes)</span>` : mode === 'rafale' ? 'Tes cartes, l’une après l’autre' : 'Photo de ta carte'}</b>
       ${App.views.scan.curName ? `<em class="se-lic">${App.views.scan.curGame && App.views.scan.curGame !== App.views.scan.AUTO ? App.ui.licIc(App.views.scan.curGame, 11, 'lic-ic-xs') + ' ' : ''}${App.util.esc(App.views.scan.curName)}</em>` : ''}
-      ${App.views.scan.certWanted(mode) ? App.views.scan.certSteps(mode) :`<span>${mode === 'rafale' ? 'Appuie sur « Démarrer la rafale » ou « Choisir des photos »' : 'Appuie sur « Caméra » ou « Choisir une photo »'}</span>`}
+      ${App.views.scan.certWanted(mode) ? App.views.scan.certSteps(mode) :`<span>${mode === 'rafale' ? 'Appuie sur « Démarrer la rafale » ou « Choisir des photos »' : mode === 'classeur' ? 'Plusieurs pages : « Pages en rafale ». Une seule : « Une page »' : 'Appuie sur « Caméra » ou « Choisir une photo »'}</span>`}
     </div>`;
   },
 
@@ -47,7 +47,7 @@ App.views.scan = {
         <span class="cp-ic">${I(icon, 18)}</span><span class="fp-t"><b>${title}</b><small>${sub}</small></span></button>`;
     const page = mode === 'classeur';
     return `<div class="fmt-pick cert-pick" role="radiogroup" aria-label="${page ? 'Certifier les pages' : 'Certifier la carte'}">
-      ${opt(true, 'shield', 'Certifier', page ? 'Pages en rafale, badge' : 'Badge « Certifiée »')}${opt(false, 'camera', 'Juste la photo', page ? 'Une page, sans badge' : 'Plus rapide, sans badge')}
+      ${opt(true, 'shield', 'Certifier', page ? 'Pages en rafale, badge' : 'Badge « Certifiée »')}${opt(false, 'camera', 'Juste la photo', 'Plus rapide, sans badge')}
     </div>`;
   },
 

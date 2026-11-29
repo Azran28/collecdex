@@ -158,9 +158,13 @@ Les relire en ${want} ?`,
           </div>`;
     // page de classeur (pas de certification) : l'appareil photo du téléphone d'abord — plein écran, pleine qualité
     const pageBtns = `<div class="row action-dock scan-dock" style="margin-top:14px" id="b-actions">
-            <label class="btn primary" id="b-native">${App.icons.icon('camera', 16)} Caméra<input type="file" accept="image/*" capture="environment" id="b-file" hidden></label>
+            ${burst ? '' : `<button class="btn primary pg-go" id="b-pages">${App.icons.icon('layers', 16)} Pages en rafale</button>`}
+            <label class="btn${burst ? ' primary' : ''}" id="b-native">${App.icons.icon('camera', 16)} ${burst ? 'Caméra' : 'Une page'}<input type="file" accept="image/*" capture="environment" id="b-file" hidden></label>
             <button class="btn primary hidden" id="b-shot">${App.icons.icon('capture', 16)} Prendre la photo</button>
-            <label class="btn">Choisir une photo<input type="file" accept="image/*" id="b-file2" hidden></label>
+            <label class="btn">Choisir des photos<input type="file" accept="image/*" multiple id="b-file2" hidden></label>
+            ${burst ? '' : `<button class="btn primary hidden" id="b-pshot">${App.icons.icon('camera', 16)} Photo</button>
+            <button class="btn hidden" id="b-pundo">Retirer la dernière</button>
+            <button class="btn hidden" id="b-pstop">Arrêter</button>`}
             ${certOn && !burst && PAGE_CERT ? '' : `<button class="btn hidden" id="b-cam">${App.icons.icon('shield', 16)} Certifier la page</button>`}
             <button class="btn primary cert-go hidden" id="b-flip">${App.icons.icon('shield', 16)} Certifier en rafale</button>
             <button class="btn hidden" id="b-flip-stop">Arrêter</button>
@@ -325,7 +329,14 @@ Les relire en ${want} ?`,
       cam.stop();
       startGrid(b, res);
     });
-    const fromFile = (e) => { if (e.target.files[0]) { cam.stop(); startGrid(e.target.files[0], null); } e.target.value = ''; };
+    const fromFile = (e) => {
+      // v4.17 : plusieurs photos de pages choisies d'un coup → lues l'une après l'autre (ordre de prise de vue)
+      const fs = [...(e.target.files || [])].sort((a, b) => (a.lastModified || 0) - (b.lastModified || 0));
+      e.target.value = '';
+      if (!fs.length) return;
+      cam.stop();
+      if (fs.length > 1 && !burst && X.pagesQueue) X.pagesQueue(fs); else startGrid(fs[0], null);
+    };
     el.querySelector('#b-file').addEventListener('change', fromFile); // appareil photo du téléphone
     el.querySelector('#b-file2').addEventListener('change', fromFile); // galerie
     el.querySelector('#b-reset').addEventListener('click', () => {
@@ -848,7 +859,11 @@ Les relire en ${want} ?`,
     Object.assign(X, App.scanBatchParts.burst(X, { R, RAFALE_CERT, ad, alive, burst, cam, certOn, el, esc, resultsEl, setStatus, sv, urls, view }));
     // v3.62 : classeur feuilleté (essai, comptes testeurs) : voir scanBatchParts.flip
     const { flipStop, flipNext, flipButtons } = App.scanBatchParts.flip(X, { alive, burst, cam, dims, el, setStatus, startGrid, view });
-    X.flipNext = flipNext; X.flipButtons = flipButtons;
+    X.flipNext = flipNext;
+    // v4.17 : pages de classeur en rafale sans certification : voir scanBatchParts.pages
+    const { pagesStop, pagesQueue, pagesButtons } = App.scanBatchParts.pages(X, { alive, burst, cam, dims, el, setStatus, view });
+    X.pagesQueue = pagesQueue;
+    X.flipButtons = (...a) => { flipButtons(...a); pagesButtons(); };
     { const rb = X.resetBurst; X.resetBurst = (...a) => { labLeftover(); return rb(...a); }; } // (v3.61 : rafale remise à zéro → cartes non enregistrées au labo)
     if (burst) {
       el.querySelector('#r-start').addEventListener('click', async () => {
@@ -904,6 +919,6 @@ Les relire en ${want} ?`,
       });
     }
 
-    return () => { S.stopped = true; X.lockScroll(false); if (S.rTimer) clearInterval(S.rTimer); flipStop(); cam.stop(); urls.forEach((u) => URL.revokeObjectURL(u)); };
+    return () => { S.stopped = true; X.lockScroll(false); if (S.rTimer) clearInterval(S.rTimer); flipStop(); pagesStop(false); cam.stop(); urls.forEach((u) => URL.revokeObjectURL(u)); };
   },
 });

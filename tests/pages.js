@@ -127,6 +127,16 @@
     }
   });
 
+  // v4.17 : pages de classeur en rafale (sans certification) et plusieurs photos de pages d'un coup
+  test('Capturer (classeur) : « Pages en rafale » et plusieurs photos', async (App, W) => {
+    const app = await visit(W, '#/scan?mode=classeur&jeu=pokemon');
+    const pg = app.querySelector('#b-pages');
+    ok(pg && !pg.classList.contains('hidden'), 'bouton « Pages en rafale » absent');
+    ok(app.querySelector('#b-file2').multiple, '« Choisir des photos » ne prend pas plusieurs photos');
+    ['#b-pshot', '#b-pundo', '#b-pstop'].forEach((s) => ok(app.querySelector(s).classList.contains('hidden'), `${s} visible avant la rafale`));
+    ok(typeof App.scanBatchParts.pages === 'function', 'morceau scanBatchParts.pages absent');
+  });
+
   // v3.16 : certification en tuiles au-dessus du cadre (comme connecté), gestes dans le cadre, page remplie sans défilement
   test('Capturer (carte seule, téléphone) : tuiles de certification, page sans défilement', async (App, W) => {
     const avail = App.certify.available, was = App.settings.certCarte;

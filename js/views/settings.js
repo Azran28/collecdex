@@ -18,6 +18,7 @@ App.views.settings = {
           <p><label class="check"><input type="checkbox" id="p-photos"> Afficher mes photos (scans) à la place des visuels officiels</label></p>
           <p><label class="check"><input type="checkbox" id="p-sound"> ${App.play ? 'Sons de l’appli' : 'Sons à l’ouverture des capsules'}</label></p>
           <p><label class="check"><input type="checkbox" id="p-visual"> Vérification par l’image des pages de classeur</label><br><span class="muted small">Bien plus juste, un peu plus lente ; la 1ʳᵉ fois, ~25 Mo d’outils sont téléchargés (plutôt en Wi‑Fi).</span></p>
+          <p><label class="check"><input type="checkbox" id="p-pagesave"> Pages à la suite : enregistrer seule une page sans doute</label><br><span class="muted small">Quand toutes les cartes d’une page sont sûres, elle s’enregistre après 4 s et la suivante se lit.</span></p>
           <p><label class="check"><input type="checkbox" id="p-timing"> Afficher le temps de chaque étape sous la liste (pour les tests)</label></p>
         </section>
         <section class="panel" id="p-scan">
@@ -81,6 +82,8 @@ App.views.settings = {
     $('#p-photos').onchange = (e) => { S.preferPhotos = e.target.checked; save(); };
     $('#p-sound').onchange = (e) => { S.sound = e.target.checked; save(); if (S.sound) App.sfx.click(); };
     $('#p-visual').onchange = (e) => { S.visualCheck = e.target.checked; save(); };
+    $('#p-pagesave').checked = S.pagesAutoSave !== false;
+    $('#p-pagesave').onchange = (e) => { S.pagesAutoSave = e.target.checked; save(); };
     $('#p-timing').onchange = (e) => { S.showTiming = e.target.checked; save(); };
 
     // ---- Scanner (v3.36) : préparation d'avance, carnet des scans ratés, corrections retenues ----

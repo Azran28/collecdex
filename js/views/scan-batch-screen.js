@@ -8,8 +8,20 @@ App.scanBatchParts.screen = (X, { R, ad, burst, dims, el, esc, isPk, resultsEl, 
     // La liste détaillée reste disponible (« Voir la liste »), et l'analyse continue pendant ce temps.
     const svBox = () => el.querySelector('#b-sv');
     const lockScroll = (on) => document.documentElement.classList.toggle('sv-lock', on);
-    function svOpen(mode, extra = {}) { Object.assign(sv, { open: true, mode, single: false }, mode === 'recap' ? { filter: '' } : {}, extra); lockScroll(true); drawSV(); }
-    function svClose() { sv.open = false; lockScroll(false); drawSV(); X.drawResults(); }
+    // v4.17 (pages en rafale, Arnaud : « 5 h pour un classeur ») : page dont toutes les cartes sont sûres → enregistrée et page
+    // suivante toute seule après AUTO_MS ; toucher l'écran arrête le compte à rebours (on vérifie à la main, comme avant)
+    const AUTO_MS = 4000;
+    function autoStop() { if (S.autoNextT) { clearTimeout(S.autoNextT); S.autoNextT = null; S.autoNextAt = 0; return true; } return false; }
+    function autoNext() {
+      autoStop(); S.autoNextAt = performance.now();
+      S.autoNextT = setTimeout(() => { S.autoNextT = null; S.autoNextAt = 0; if (sv.open && sv.mode === 'recap' && !S.running) saveAndNext(); }, AUTO_MS);
+    }
+    {
+      const b = svBox();
+      if (b) b.addEventListener('pointerdown', (e) => { if (S.autoNextT && !e.target.closest('[data-sv="save"]') && autoStop()) drawSV(); });
+    }
+    function svOpen(mode, extra = {}) { if (mode !== 'recap') autoStop(); Object.assign(sv, { open: true, mode, single: false }, mode === 'recap' ? { filter: '' } : {}, extra); lockScroll(true); drawSV(); }
+    function svClose() { autoStop(); sv.open = false; lockScroll(false); drawSV(); X.drawResults(); }
     /** Cartes qui méritent un coup d'œil : pas sûres, ou pas reconnues */
     const toCheck = () => S.cells.filter((c) => !c.saved && ['verifier', 'inconnue'].includes(c.state)).map((c) => c.i);
     const cardOf = (c) => c.cands.find((x) => x.id === c.choice) || null;
@@ -36,7 +48,7 @@ App.scanBatchParts.screen = (X, { R, ad, burst, dims, el, esc, isPk, resultsEl, 
     /** Résultat de la certification de la page, rappelé dans l'écran d'analyse (sur téléphone il recouvre tout : avant, le message disparaissait) */
     function svCert() {
       // v4.00 (Arnaud : « indique le nombre de pages restantes ») : pages feuilletées lues l'une après l'autre
-      const fc = !burst && S.flipCur, flip = fc ? `<div class="small sv-flip" style="margin:6px 0"><b>Certification : page ${fc.i} sur ${fc.of}</b>${fc.of > fc.i ? ` <span class="muted">· encore ${fc.of - fc.i} page${fc.of - fc.i > 1 ? 's' : ''} après celle-ci</span>` : ' <span class="muted">· dernière page</span>'}</div>` : '';
+      const fc = !burst && S.flipCur, flip = fc ? `<div class="small sv-flip" style="margin:6px 0"><b>${fc.plain ? '' : 'Certification : '}Page ${fc.i} sur ${fc.of}</b>${fc.of > fc.i ? ` <span class="muted">· encore ${fc.of - fc.i} page${fc.of - fc.i > 1 ? 's' : ''} après celle-ci</span>` : ' <span class="muted">· dernière page</span>'}</div>` : '';
       const pc = !burst && S.pageCert; if (!pc) return flip;
       return flip + (pc.passed ? `<div class="small cert-ok" style="margin:6px 0">${App.icons.icon('shield', 14)} Page certifiée en direct : les cartes bien reconnues seront certifiées</div>`
         : `<div class="small" style="margin:6px 0">${App.icons.icon('shield', 14)} <b>Page non certifiable</b> : ${esc(pc.reasons.join(', '))}</div>`);
@@ -153,6 +165,7 @@ App.scanBatchParts.screen = (X, { R, ad, burst, dims, el, esc, isPk, resultsEl, 
       if (sv.filter && !counts[sv.filter]) sv.filter = '';
       const list = sv.filter ? shown.filter((c) => recapTag(c)[0] === sv.filter) : shown;
       const doubt = (c) => !c.saved && c.choice && c.state === 'verifier';
+      const vGuess = S.autoNextT ? chosen.filter((c) => { const cur = cardOf(c); return cur && versPill(c, cur).includes('doubt'); }).length : 0; // (versions devinées, v4.17)
       const row = (c) => {
         const cur = cardOf(c), [k, t] = recapTag(c), vp = !c.saved && cur ? versPill(c, cur) : '';
         return `<div class="sv-row ${k}">
@@ -171,6 +184,7 @@ App.scanBatchParts.screen = (X, { R, ad, burst, dims, el, esc, isPk, resultsEl, 
         </div>
         <div class="bprog-bar done"><i style="width:100%"></i></div>
         ${svCert()}
+        ${S.autoNextT ? `<div class="sv-autonext" role="status"><b>Tout est sûr</b> : j’enregistre et je passe à la suite toute seule. <span class="muted">${vGuess ? `${vGuess} version${vGuess > 1 ? 's' : ''} (normale, holo…) devinée${vGuess > 1 ? 's' : ''} : modifiable ensuite dans ton Dex. ` : ''}Touche l’écran pour vérifier d’abord.</span> <button class="linkbtn" data-sv="noauto">Toujours vérifier moi-même</button><span class="sv-autobar"><i style="animation-duration:${AUTO_MS}ms;animation-delay:-${Math.round(performance.now() - S.autoNextAt)}ms"></i></span></div>` : ''}
         ${miniPage(null, true)}
         ${chips.length > 1 ? `<div class="sv-filters">
           <button class="sv-f ${sv.filter ? '' : 'on'}" data-sv="filter" data-f="">Toutes <b>${shown.length}</b></button>
@@ -204,7 +218,9 @@ App.scanBatchParts.screen = (X, { R, ad, burst, dims, el, esc, isPk, resultsEl, 
         el.querySelector('#b-reset').click(); return;
       }
       const l = toCheck();
-      if (l.length) svOpen('review', { list: l, idx: 0 }); else svOpen('recap');
+      if (l.length) return svOpen('review', { list: l, idx: 0 });
+      if (!burst && S.flipCur && S.flipCur.plain && App.settings.pagesAutoSave !== false) autoNext(); // (avant le dessin du récapitulatif)
+      svOpen('recap');
     }
     /** Rafale (dès la 1re carte, v3.55) : écran d'analyse ; lectures en cours → défilement, sinon cartes douteuses puis récapitulatif */
     function burstReview() {
@@ -223,6 +239,7 @@ App.scanBatchParts.screen = (X, { R, ad, burst, dims, el, esc, isPk, resultsEl, 
         const box = svBox(); if (box) box.scrollTop = 0;
       };
       if (a === 'close') return svClose();
+      if (a === 'noauto') { App.settings.pagesAutoSave = false; App.col.saveSettings().catch(() => {}); autoStop(); App.util.toast('D’accord : chaque page attendra ton « Enregistrer »'); return drawSV(); }
       if (a === 'prev') { sv.idx = Math.max(0, sv.idx - 1); return drawSV(); }
       if (a === 'filter') { sv.filter = b.dataset.f; return drawSV(); } // (récapitulatif : seulement les nouvelles, les doublons…)
       if (a === 'yes' && c) { c.checked = true; c.mode = null; return next(); }
