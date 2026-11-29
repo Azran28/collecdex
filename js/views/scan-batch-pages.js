@@ -41,9 +41,16 @@ App.scanBatchParts.pages = (X, { alive, burst, cam, dims, el, setStatus, view })
   function panel() {
     setStatus(`<div class="pg-panel"><b>${App.icons.icon('layers', 14)} Pages en rafale</b>
       <div class="small muted" style="margin-top:4px">Tiens le téléphone au-dessus du classeur, <b>toute la page</b> dans l’image. ${auto() ? 'Ne bouge plus : la photo se prend toute seule quand la jauge est pleine. Tourne ensuite la page.' : 'Appuie sur <b>Photo</b> : elle part dès que tout est immobile.'} Les pages sont lues à la fin.</div>
-      <label class="pg-auto small"><input type="checkbox" id="b-pauto"${auto() ? ' checked' : ''}> Photo automatique (sinon je déclenche moi-même)</label></div>`);
+      <label class="pg-auto small"><input type="checkbox" id="b-pauto"${auto() ? ' checked' : ''}> Photo automatique (sinon je déclenche moi-même)</label>${qualityLine()}</div>`);
     const cb = $('#b-pauto');
     if (cb) cb.addEventListener('change', () => { App.settings.pagesAuto = cb.checked; App.col.saveSettings().catch(() => {}); panel(); S.pgWant = false; });
+  }
+  /** v4.17 (Arnaud : « toujours la meilleure qualité photo ») : taille réelle de la 1re photo, comparée au maximum du capteur */
+  function qualityLine() {
+    const q = S.pgRes; if (!q) return '';
+    const mp = (q.w * q.h / 1e6).toFixed(1).replace('.', ','), mx = cam.maxPhoto, full = !mx || q.w * q.h >= mx[0] * mx[1] * 0.95;
+    return `<div class="small pg-q ${full && q.src === 'photo' ? 'ok' : 'warn'}">${q.src !== 'photo' ? `Qualité : image de la vidéo (${q.w} × ${q.h}) — ce navigateur ne donne pas la vraie photo : pour le maximum, prends tes pages avec l’appareil photo puis « Choisir des photos ».`
+      : full ? `Qualité : ${mp} Mpx (${q.w} × ${q.h}), le maximum de ta caméra ✓` : `Qualité : ${mp} Mpx (${q.w} × ${q.h}) — ta caméra annonce ${mx[0]} × ${mx[1]}`}</div>`;
   }
   let prev = null, still = 0, busy = false, lastG = null, warnUntil = 0;
   /** Vraie photo de la page ; refaite si quelque chose a bougé pendant (jamais une photo floue gardée) */
@@ -57,7 +64,7 @@ App.scanBatchParts.pages = (X, { alive, burst, cam, dims, el, setStatus, view })
       const watch = setInterval(() => {
         try { const r = cam.on && cam.video && cam.video.videoWidth && cam.region(0); if (r && g0) { const g = T.grab(cam.video, r); worst = Math.max(worst, T.samePage(g0, g) ? T.madShift(g0, g) : 99); } } catch (e) { /* */ }
       }, 100);
-      let b = await cam.still().catch(() => null);
+      let b = await cam.still({ max: true }).catch(() => null);
       clearInterval(watch);
       const shotMs = performance.now() - t0;
       if (!b && !window.ImageCapture) b = await cam.capture(0); // (iPhone : pas de vraie photo possible, vidéo en pleine définition)
@@ -73,6 +80,7 @@ App.scanBatchParts.pages = (X, { alive, burst, cam, dims, el, setStatus, view })
         return;
       }
       S.pgFails = 0; S.pgWant = false;
+      if (!S.pgRes) createImageBitmap(b).then((bm) => { S.pgRes = { w: bm.width, h: bm.height, src: window.ImageCapture ? 'photo' : 'video' }; bm.close(); if (S.pgOn) { panel(); const h = view.querySelector('.r-live'); if (h && h.classList.contains('ok')) h.insertAdjacentHTML('beforeend', ` · ${(S.pgRes.w * S.pgRes.h / 1e6).toFixed(1).replace('.', ',')} Mpx`); } }).catch(() => {});
       const url = URL.createObjectURL(b);
       S.pgShots.push({ blob: b, url, ms: Math.round(shotMs) }); lastG = g1 || g0;
       view.classList.add('r-flash'); setTimeout(() => view.classList.remove('r-flash'), 260);
@@ -113,7 +121,7 @@ App.scanBatchParts.pages = (X, { alive, burst, cam, dims, el, setStatus, view })
     prev = null; still = 0; lastG = null; warnUntil = 0;
     view.insertAdjacentHTML('beforeend', '<div class="r-live">Cadre <b>toute la page</b> et ne bouge plus</div>');
     step(1); panel(); buttons();
-    el.classList.add('pg-shooting'); // (la liste de la page d'avant cachée, la consigne reste visible)
+    document.documentElement.classList.add('pg-shooting'); // (téléphone : onglets, format et liste cachés, la caméra tient dans l'écran)
     setTimeout(() => window.scrollTo({ top: Math.max(0, view.getBoundingClientRect().top + window.scrollY - 60), behavior: 'smooth' }), 350);
     S.pgTimer = setInterval(tick, 120);
   }
@@ -122,7 +130,7 @@ App.scanBatchParts.pages = (X, { alive, burst, cam, dims, el, setStatus, view })
     if (S.pgTimer) { clearInterval(S.pgTimer); S.pgTimer = null; }
     if (!S.pgOn) return;
     S.pgOn = false; step(0); cam.stop(); if (S.pgMot) S.pgMot.stop();
-    el.classList.remove('pg-shooting');
+    document.documentElement.classList.remove('pg-shooting');
     view.innerHTML = App.views.scan.empty('classeur', dims());
     const shots = S.pgShots; S.pgShots = [];
     shots.forEach((p) => URL.revokeObjectURL(p.url));

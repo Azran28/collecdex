@@ -425,6 +425,7 @@ button.sv-th { border: 0; padding: 0; font: inherit; color: inherit; cursor: poi
 .flip-dots b.no { background: #ff6b6b; color: #fff; }
 /* v4.17 : pages de classeur en rafale (sans certification) — scan-batch-pages.js */
 .pg-shooting #b-results { display: none; }
+@media (max-width: 760px) { .pg-shooting .mode-pick, .pg-shooting .mode-hint, .pg-shooting .sc-opts, .pg-shooting .cert-pick, .pg-shooting .sc-autogame { display: none !important; } }
 .pg-panel .pg-auto { display: flex; align-items: center; gap: 8px; margin-top: 8px; cursor: pointer; }
 .pg-panel .pg-auto input { width: 18px; height: 18px; accent-color: var(--accent, #7c5cff); }
 .pg-gauge { display: inline-block; vertical-align: middle; width: 70px; height: 8px; margin-left: 6px; border-radius: 4px; background: rgba(255,255,255,.25); overflow: hidden; }
@@ -436,3 +437,6 @@ button.sv-th { border: 0; padding: 0; font: inherit; color: inherit; cursor: poi
 .sv-autobar { display: block; height: 4px; margin-top: 8px; border-radius: 2px; background: rgba(255,255,255,.18); overflow: hidden; }
 .sv-autobar i { display: block; height: 100%; width: 100%; background: var(--ok, #1a9662); transform-origin: left; animation: sv-autobar linear forwards; }
 @keyframes sv-autobar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.pg-panel .pg-q { margin-top: 8px; font-weight: 700; }
+.pg-panel .pg-q.ok { color: var(--ok, #1a9662); }
+.pg-panel .pg-q.warn { color: #c47800; }

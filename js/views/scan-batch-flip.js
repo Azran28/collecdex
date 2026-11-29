@@ -132,7 +132,7 @@ App.scanBatchParts.flip = (X, { alive, burst, cam, dims, el, setStatus, startGri
         const t0 = performance.now(), r0 = cam.region(0), g0 = r0 ? T.grab(cam.video, r0) : null, frameP = cam.capture();
         // v4.00 : page tournée reconnue → preuve « page feuilletée » pour le badge, prise AVANT la photo (la vidéo est encore là)
         const [cols, rows] = dims(), cert = pass && e && App.certify.available() ? await App.certify.flipPage(cam.video, e.frames, e.res, cols * rows).catch(() => null) : null;
-        const still = await cam.still().catch(() => null);
+        const still = await cam.still({ max: true }).catch(() => null);
         const m = mot.moved(t0, performance.now(), T.STILL), r1 = cam.on && cam.video && cam.video.videoWidth && cam.region(0);
         const shook = m ? m.moved : !!(g0 && r1 && !T.samePage(g0, T.grab(cam.video, r1))); // (sans capteur : l'image a changé)
         const b = (still && !shook ? still : null) || (await frameP);

@@ -570,12 +570,20 @@ App.views.scan = {
         return within(work, 7000).then((b) => b || toBlob(first));
       },
       /** Vraie photo du capteur (Blob) ou null ; flash coupé (reflets sur la carte), 5 s au plus en tout */
-      async still() {
+      // v4.17 (Arnaud : « toujours la meilleure qualité photo ») : max = résolution la plus haute du capteur demandée
+      // explicitement (sans elle, le navigateur choisit) ; pour les pages de classeur. this.maxPhoto = [largeur, hauteur] annoncées.
+      async still({ max = false } = {}) {
         const t = track(); if (!t || !window.ImageCapture) return null;
         const ic = new ImageCapture(t), opts = {};
         // (getPhotoCapabilities ne répond jamais sur certains Android : 1 s au plus)
-        try { const pc = await within(ic.getPhotoCapabilities(), 1000); if (pc && (pc.fillLightMode || []).includes('off')) opts.fillLightMode = 'off'; } catch (e) { /* */ }
-        const b = await within(ic.takePhoto(opts).catch(() => null), 4000);
+        try {
+          const pc = await within(ic.getPhotoCapabilities(), 1000);
+          if (pc && (pc.fillLightMode || []).includes('off')) opts.fillLightMode = 'off';
+          if (max && pc && pc.imageWidth && pc.imageWidth.max && pc.imageHeight && pc.imageHeight.max) {
+            opts.imageWidth = pc.imageWidth.max; opts.imageHeight = pc.imageHeight.max; this.maxPhoto = [opts.imageWidth, opts.imageHeight];
+          }
+        } catch (e) { /* */ }
+        const b = await within(ic.takePhoto(opts).catch(() => null), max ? 8000 : 4000); // (pleine résolution : plus long à encoder)
         return b && b.size > 50000 ? b : null;
       },
       /**
@@ -583,7 +591,7 @@ App.views.scan = {
        * (Chrome Android) ; sinon, image du flux vidéo. Indispensable pour une page de 9 cartes.
        */
       async photo() {
-        try { const b = await this.still(); if (b) return b; } catch (e) { console.warn('Photo pleine résolution impossible, image vidéo utilisée', e); }
+        try { const b = await this.still({ max: true }); if (b) return b; } catch (e) { console.warn('Photo pleine résolution impossible, image vidéo utilisée', e); }
         return this.capture();
       },
       stop() {
